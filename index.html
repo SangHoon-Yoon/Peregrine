@@ -83,6 +83,18 @@ table{border-collapse:collapse;width:100%}th{text-align:left;font-weight:600;fon
 .pass.used{border-color:var(--line);background:transparent;color:var(--steel)}.pass.used .stub{background:#dbe5ea;border-color:var(--line)}
 .pass.used h3{text-decoration:line-through}
 .msg{border-top:1px solid var(--line);padding:18px 0}
+/* progress */
+.push{display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,1.9fr);gap:50px;margin:18px 0 56px;align-items:start}
+.push form label{display:block;font-weight:600;margin-top:12px}
+.push .num{font:700 34px/1.1 var(--d);width:130px;padding:8px 12px}
+.months{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:44px;margin-top:22px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:10px}
+.cal .dow{font-size:14px;font-weight:600;color:var(--steel);padding:2px 6px}
+.day{min-height:64px;padding:5px 6px;background:#e9f0f4;border:0;text-align:left;font-size:15px;line-height:1.2;display:flex;flex-direction:column;justify-content:space-between;border-radius:2px;min-width:0}
+.day.out{background:none;color:#8199a7}.day.done{background:var(--pine);color:#fff;font-weight:600}
+.day.now{box-shadow:inset 0 0 0 3px var(--cere)}button.day:not(.done):hover{background:#d3e0e8}
+.day svg{width:20px;height:20px;align-self:flex-end}.day .pu{font-size:13px;font-weight:600}
+.key{display:flex;gap:8px 24px;flex-wrap:wrap;margin-top:16px;font-size:15px}.key span{display:flex;align-items:center;gap:8px}.key i{width:20px;height:20px;border-radius:2px;background:#e9f0f4;display:inline-grid;place-items:center}.key i svg{width:15px}
 /* wheel */
 dialog{border:0;padding:0;background:var(--sky);color:var(--slate);width:min(660px,96vw);max-height:97vh}
 dialog::backdrop{background:rgba(24,38,50,.75)}
@@ -103,7 +115,7 @@ dialog::backdrop{background:rgba(24,38,50,.75)}
 .icons{white-space:nowrap}.icons button{background:none;border:1px solid var(--line);border-radius:3px;min-width:34px;height:36px}
 .form{max-width:560px}.form label{display:block;font-weight:600;margin-top:16px}
 .lone{max-width:520px;margin:0 auto;padding:60px 24px}
-@media(max-width:820px){.cols,.mapcols{grid-template-columns:1fr;gap:36px}.wrap{padding:0 18px}.ed table{min-width:860px}.coupons{grid-template-columns:1fr}}
+@media(max-width:820px){.push{gap:26px}.day .pu b{display:none}.day{min-height:54px;padding:4px}.cols,.mapcols,.push{grid-template-columns:1fr;gap:36px}.wrap{padding:0 18px}.ed table{min-width:860px}.coupons{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*,#disc,.falcon{transition-duration:.01s!important}}
 </style>
 <style>/* Barlow typefaces, SIL Open Font License */
@@ -159,8 +171,8 @@ function defaultPlan(){
 
 /* ---------- storage: browser preview ---------- */
 function demoStore(){
-  let mem=null;const K="peregrine-preview-v2";
-  const blank=()=>({plan:defaultPlan(),log:{},pain:[],awards:{},coupons:{}});
+  let mem=null;const K="peregrine-preview-v3";
+  const blank=()=>({plan:defaultPlan(),log:{},pain:[],awards:{},coupons:{},tests:{}});
   const read=()=>{try{const t=localStorage.getItem(K);if(t)return JSON.parse(t)}catch{}return mem||(mem=blank())};
   const write=s=>{mem=s;try{localStorage.setItem(K,JSON.stringify(s))}catch{}subs.forEach(f=>f(clone(s)))};
   const subs=new Set();
@@ -171,6 +183,7 @@ function demoStore(){
     savePlan:edit((s,p)=>{s.plan=p}),addLog:edit((s,e)=>{if(s.log[e.date])throw Error("A session is already logged for that day.");s.log[e.date]=e}),
     delLog:edit((s,d)=>{delete s.log[d]}),addPain:edit((s,p)=>{s.pain.push(p)}),delPain:edit((s,id)=>{s.pain=s.pain.filter(p=>p.id!==id)}),
     claim:edit((s,id,c)=>{if(s.awards[id])throw Error("That prize was already claimed.");s.awards[id]={id,couponId:c.id,prizeId:c.prizeId||""};s.coupons[c.id]=c}),
+    saveTest:edit((s,x)=>{s.tests[x.date]=x}),delTest:edit((s,d)=>{delete s.tests[d]}),
     async coupon(id){return read().coupons[id]||null},
     useCoupon:edit((s,id)=>{const c=s.coupons[id];if(!c||c.used)throw Error("This coupon has already been used.");c.used=true;c.usedAt=new Date().toISOString()}),
     load:s=>write({...blank(),...s,plan:read().plan})};
@@ -185,15 +198,18 @@ async function fireStore(){
   const d=(...p)=>F.doc(db,...p),c=(...p)=>F.collection(db,...p);
   const fail=e=>{console.error(e);problem("The app can't reach the saved data. Check the internet connection and that the link is complete, then reload the page.")};
   return{demo:false,
-    watch(k,cb){key=k;stops.forEach(f=>f());stops=[];s={plan:null,log:{},pain:[],awards:{},coupons:{}};
-      const got=new Set(),need=['plan','log','pain','awards'],emit=n=>{got.add(n);if(need.every(x=>got.has(x)))cb(clone(s))},seen=new Set();
+    watch(k,cb){key=k;stops.forEach(f=>f());stops=[];s={plan:null,log:{},pain:[],awards:{},coupons:{},tests:{}};
+      const got=new Set(),need=['plan','log','pain','awards','tests'],emit=n=>{got.add(n);if(need.every(x=>got.has(x)))cb(clone(s))},seen=new Set();
       stops.push(F.onSnapshot(d("plans",k),x=>{if(!x.exists()&&!x.metadata.fromCache)return problem("This link doesn't match a program. Ask for the full link.");s.plan=x.data();if(s.plan)emit("plan")},fail),
         F.onSnapshot(c("plans",k,"log"),q=>{s.log={};q.forEach(x=>s.log[x.id]=x.data());emit("log")},fail),
+        // push-ups need newer security rules; without them the rest of the app still works
+        F.onSnapshot(c("plans",k,"tests"),q=>{s.tests={};q.forEach(x=>s.tests[x.id]=x.data());emit("tests")},e=>{console.warn(e);s.testsOff=true;emit("tests")}),
         F.onSnapshot(c("plans",k,"pain"),q=>{s.pain=q.docs.map(x=>({...x.data(),id:x.id}));emit("pain")},fail),
         F.onSnapshot(c("plans",k,"awards"),q=>{s.awards={};q.forEach(x=>{const a=x.data();s.awards[x.id]=a;
           if(!seen.has(a.couponId)){seen.add(a.couponId);stops.push(F.onSnapshot(d("coupons",a.couponId),y=>{if(y.exists()){s.coupons[y.id]=y.data();emit("coupon")}},fail))}});emit("awards")},fail))},
     savePlan:p=>F.setDoc(d("plans",key),p),
     addLog:e=>F.setDoc(d("plans",key,"log",e.date),e),delLog:x=>F.deleteDoc(d("plans",key,"log",x)),
+    saveTest:x=>F.setDoc(d("plans",key,"tests",x.date),x),delTest:x=>F.deleteDoc(d("plans",key,"tests",x)),
     addPain:p=>F.setDoc(d("plans",key,"pain",p.id),p),delPain:id=>F.deleteDoc(d("plans",key,"pain",id)),
     claim(id,cp){const b=F.writeBatch(db);b.set(d("coupons",cp.id),cp);b.set(d("plans",key,"awards",id),{id,couponId:cp.id,prizeId:cp.prizeId||""});return b.commit()},
     async coupon(id){const x=await F.getDoc(d("coupons",id));return x.exists()?x.data():null},
@@ -282,8 +298,8 @@ function render(){
   const head=before?`Take-off in ${plural(days,"day")}`:after?"You made it across":C.cap[cw]>=C.target[cw]?`${PEAKS[cw-1][0]} is yours`:`Week ${cw}: ${PEAKS[cw-1][0]}`;
   const left=C.target[cw]-C.cap[cw];
   const sub=before?`${p.name?esc(p.name)+", your":"Your"} 8 peaks open on ${nice(p.start,{weekday:"long",month:"long",day:"numeric"})}. Keep the egg warm until then.`:after?`${C.count} of ${C.total} sessions over ${C.n} weeks.`:left>0?`${plural(left,"session")} to the summit, on any days you like before ${nice(addDays(p.start,cw*7-1),{weekday:"long"})} night.`:"Every session done this week. Rest up until the next climb.";
-  const tabs=[["today","Sessions"],["body","Body map"],["prizes","Prizes"]];
-  $("#app").innerHTML=demoBar()+`<header class="hero"><div class="wrap"><div class="top"><div class="brand">${LOGO}Peregrine</div><nav class="tabs">${tabs.map(([k,n])=>`<button data-a="tab" data-t="${k}" ${ui.tab===k?'aria-current="page"':""}>${n}${k==="prizes"&&C.spins.length+C.miles.filter(m=>m.ready&&!m.claimed).length?` (${C.spins.length+C.miles.filter(m=>m.ready&&!m.claimed).length} ready)`:""}</button>`).join("")}</nav></div>${ui.tab==="today"?`<div class="hello"><div><h1>${head}</h1><p>${sub}</p></div><p class="sm">Your falcon: <strong>${STAGE[st][0].toLowerCase()}</strong></p></div>`:""}</div>${ui.tab==="today"?range(C,ui.week||cw):""}</header><main class="wrap">${ui.tab==="today"?vToday(C,cw):ui.tab==="body"?vBody():vPrizes(C)}</main>`;
+  const tabs=[["today","Sessions"],["progress","Progress"],["body","Body map"],["prizes","Prizes"]];
+  $("#app").innerHTML=demoBar()+`<header class="hero"><div class="wrap"><div class="top"><div class="brand">${LOGO}Peregrine</div><nav class="tabs">${tabs.map(([k,n])=>`<button data-a="tab" data-t="${k}" ${ui.tab===k?'aria-current="page"':""}>${n}${k==="prizes"&&C.spins.length+C.miles.filter(m=>m.ready&&!m.claimed).length?` (${C.spins.length+C.miles.filter(m=>m.ready&&!m.claimed).length} ready)`:""}</button>`).join("")}</nav></div>${ui.tab==="today"?`<div class="hello"><div><h1>${head}</h1><p>${sub}</p></div><p class="sm">Your falcon: <strong>${STAGE[st][0].toLowerCase()}</strong></p></div>`:""}</div>${ui.tab==="today"?range(C,ui.week||cw):""}</header><main class="wrap">${ui.tab==="today"?vToday(C,cw):ui.tab==="progress"?vProgress():ui.tab==="body"?vBody():vPrizes(C)}</main>`;
 }
 function dose(e){return[e.sets&&e.reps?`${e.sets} × ${e.reps}`:e.sets||e.reps].filter(Boolean).map(esc).join("")}
 function vToday(C,cw){
@@ -298,10 +314,53 @@ function vToday(C,cw){
   const life=Array.from({length:p.lifelines},(_,i)=>`<svg class="life" viewBox="0 0 20 28" aria-hidden="true"><path d="M10 1C20 9 18 20 10 27 2 20 0 9 10 1ZM10 6V26" fill="${i<C.left?"#5f798c":"none"}" stroke="#263747" stroke-width="1.500"/></svg>`).join("");
   return`<div class="cols"><section><h2>${live?"This week's session":`Week ${w} session`}</h2><p class="mut" style="margin:6px 0 18px">${plural(+p.weeks[w-1].sessions,"session")} this week. ${w===cw?"Choose a peak above to look at another week.":`<button class="lnk" data-a="week" data-w="${cw}">Back to week ${cw}</button>`}</p>${ex.length?ex.map(e=>{const on=live&&tk.includes(e.id);return`<div class="ex${on?" done":""}">${live?`<input type="checkbox" id="x${esc(e.id)}" data-c="tick" data-id="${esc(e.id)}" ${on?"checked":""}>`:"<span></span>"}<label for="x${esc(e.id)}">${esc(e.name)}</label><span class="dose">${dose(e)}</span><div class="note sm mut">${[e.load,e.rest&&"rest "+e.rest].filter(Boolean).map(esc).join(", ")}${e.notes?`<br>${esc(e.notes)}`:""}${httpsOnly(e.video)?`<br><a href="${esc(e.video)}" target="_blank" rel="noopener">Watch how it's done</a>`:""}</div></div>`}).join(""):`<p class="ex" style="display:block">No exercises yet. They'll be added soon.</p>`}${C.week<1?`<p class="act">Tick boxes and session logging open on ${nice(p.start,{weekday:"long",month:"long",day:"numeric"})}.</p>`:""}${act}</section>
   <aside class="side"><section class="stack"><h3>The Stoop</h3><p>A stoop is a peregrine's hunting dive. Finish a full week and yours lands on a prize.</p>${C.spins.length?C.spins.map(x=>`<button class="btn big gold" data-a="wheel" data-w="${x}">Spin for week ${x}</button>`).join(" "):C.week<1?`<button class="btn" data-a="wheel" data-w="0">Take a practice spin</button>`:`<p class="mut">${C.week<=C.n&&C.target[cw]>C.cap[cw]?`${plural(C.target[cw]-C.cap[cw],"session")} until your next spin.`:"No spins waiting."}</p>`}</section>
-  <section><h3>Guaranteed rewards</h3>${miles(C)}</section><section class="stack"><h3>Lifelines</h3><div class="row">${life}<span>${C.left} of ${p.lifelines} left</span></div><p class="sm mut">Missed a session? Use a feather the following week to make it up. If you did it and forgot to log it, choose the day instead.</p></section></aside></div>`;
+  ${pushNote()}<section><h3>Guaranteed rewards</h3>${miles(C)}</section><section class="stack"><h3>Lifelines</h3><div class="row">${life}<span>${C.left} of ${p.lifelines} left</span></div><p class="sm mut">Missed a session? Use a feather the following week to make it up. If you did it and forgot to log it, choose the day instead.</p></section></aside></div>`;
 }
 const MN={m4:"90% of weeks 1 to 4",m8:"90% of all 8 weeks",m100:"100% of all 8 weeks"};
 const miles=C=>C.miles.map(m=>`<div class="mile"><strong>${esc(m.prize)}</strong><span>${m.claimed?"Claimed":m.ready?`<button class="lnk" data-a="mile" data-m="${m.id}">Claim</button>`:`${m.have} of ${m.need}`}</span><span class="sm mut" style="grid-column:1/3">${MN[m.id]}</span><div class="bar"><i style="width:${m.need?Math.min(100,m.have/m.need*100):0}%"></i></div></div>`).join("");
+/* Sunday push-ups and calendar */
+const TICK=`<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 11l4 4 8-10" fill="none" stroke="#fff" stroke-width="3"/></svg>`;
+const FEATHER=`<svg viewBox="0 0 20 28" aria-hidden="true"><path d="M10 1C20 9 18 20 10 27 2 20 0 9 10 1ZM10 6V26" fill="none" stroke="#fff" stroke-width="2"/></svg>`;
+const sundays=()=>{const p=S.plan,a=[];for(let i=0;i<p.weeks.length*7;i++){const d=addDays(p.start,i);if(new Date(toUTC(d)).getUTCDay()===0)a.push(d)}return a};
+const long=d=>nice(d,{weekday:"long",month:"long",day:"numeric"});
+const pushDue=()=>sundays().filter(d=>d<=today());
+function pushNote(){
+  const t=today(),all=sundays(),due=pushDue(),next=all.find(d=>d>=t),isDay=next===t,done=S.tests[t],miss=due.filter(d=>d!==t&&!S.tests[d]).length;
+  if(!next&&!due.length)return"";
+  return`<section class="stack"><h3>Sunday push-ups</h3>${isDay&&!done?`<p>Today's the day. One set, as many as you can.</p><button class="btn" data-a="tab" data-t="progress">Record push-ups</button>`:`<p>${done?`${plural(+done.reps,"push-up")} today. `:""}${(isDay?all.find(d=>d>t):next)?`Next one is ${long(isDay?all.find(d=>d>t):next)}.`:"That was the last one."}</p>${miss?`<button class="lnk" data-a="tab" data-t="progress">Add a Sunday you missed recording</button>`:""}`}</section>`;
+}
+function pushChart(){
+  const sun=sundays(),pts=sun.map((d,i)=>S.tests[d]&&{i,d,v:+S.tests[d].reps}).filter(Boolean),n=sun.length;
+  if(!pts.length)return`<p class="mut">The graph starts with the first result.</p>`;
+  const top=Math.max(10,...pts.map(p=>p.v)),step=top<=20?5:top<=50?10:top<=100?20:50,max=Math.ceil((top+1)/step)*step,x=i=>62+(n>1?i/(n-1):0)*560,y=v=>222-v/max*190;
+  let grid="";for(let v=0;v<=max;v+=step)grid+=`<path d="M40 ${y(v)}H645" stroke="${v?"#dbe5ea":"#8199a7"}"/><text x="32" y="${y(v)+5}" text-anchor="end" font-size="14" fill="#58707f">${v}</text>`;
+  return`<svg viewBox="0 0 660 258" style="width:100%" role="img" aria-label="Push-ups each Sunday: ${pts.map(p=>nice(p.d,{month:"short",day:"numeric"})+", "+p.v).join("; ")}">${grid}${sun.map((d,i)=>`<text x="${x(i)}" y="246" text-anchor="middle" font-size="14" fill="#58707f">${nice(d,{month:"short",day:"numeric"})}</text>`).join("")}<polyline points="${pts.map(p=>x(p.i)+","+y(p.v)).join(" ")}" fill="none" stroke="#263747" stroke-width="3" stroke-linejoin="round"/>${pts.map(p=>`<circle cx="${x(p.i)}" cy="${y(p.v)}" r="6" fill="#263747" stroke="#f7fafb" stroke-width="2"/><text x="${x(p.i)}" y="${y(p.v)-13}" text-anchor="middle" font-size="17" font-weight="600" fill="#263747">${p.v}</text>`).join("")}</svg>`;
+}
+function pushSum(){const v=sundays().filter(d=>S.tests[d]).map(d=>+S.tests[d].reps);if(!v.length)return"";const c=v[v.length-1]-v[0];
+  return`<p><strong>Best: ${Math.max(...v)}.</strong> ${v.length>1?`From ${v[0]} on the first Sunday recorded to ${v[v.length-1]} on the latest${c?`, ${c>0?"up":"down"} ${Math.abs(c)}`:""}.`:""}</p>`}
+function pushForm(){
+  if(S.testsOff)return`<p>Push-ups can't be saved yet. ${esc(coach())} needs to update the app's security rules first.</p>`;
+  const due=pushDue();if(!due.length)return`<p>First one: <strong>${long(sundays()[0]||S.plan.start)}</strong>.</p>`;
+  const d=due.includes(ui.pd)?ui.pd:due[due.length-1],e=S.tests[d],v=ui.pv??(e?e.reps:"");
+  return`<form id="pushform"><label>Sunday<select class="field" data-c="pd">${[...due].reverse().map(x=>`<option value="${x}" ${x===d?"selected":""}>${nice(x,{month:"long",day:"numeric"})}${S.tests[x]?" (recorded)":""}</option>`).join("")}</select></label><label>Push-ups in one set<br><input class="field num" name="reps" data-i="pv" type="number" inputmode="numeric" min="0" max="500" step="1" required value="${esc(v)}"></label><div class="row" style="margin-top:16px"><input type="hidden" name="date" value="${d}"><button class="btn gold">${e?"Update push-ups":"Save push-ups"}</button>${e?`<button type="button" class="lnk bad" data-a="deltest" data-d="${d}">Remove</button>`:""}</div></form>`;
+}
+function calendar(click){
+  const p=S.plan,t=today(),end=addDays(p.start,p.weeks.length*7-1),last=[end,...Object.keys(S.log)].sort().pop();let [y,m]=p.start.split("-").map(Number),out="";
+  const ym=()=>y+"-"+String(m).padStart(2,"0");
+  while(ym()<=last.slice(0,7)){
+    const first=ym()+"-01",len=new Date(Date.UTC(y,m,0)).getUTCDate(),pad=(new Date(toUTC(first)).getUTCDay()+6)%7;let c="";
+    for(let i=0;i<len;i++){const d=addDays(first,i),e=S.log[d],x=S.tests[d],inP=d>=p.start&&d<=end,can=click&&d>=p.start&&d<=t;
+      const lab=long(d)+(e?`, session done${e.lifeline?`, lifeline for week ${e.week}`:`, week ${e.week}`}`:"")+(x?`, ${plural(+x.reps,"push-up")}`:"");
+      const cls=`day${e?" done":inP?"":" out"}${d===t?" now":""}`,inner=`<span>${i+1}</span>${x?`<span class="pu">${+x.reps}<b> push-ups</b></span>`:""}${e?(e.lifeline?FEATHER:TICK):""}`;
+      c+=can?`<button class="${cls}" data-a="day" data-d="${d}" aria-label="${lab}" title="${lab}">${inner}</button>`:`<div class="${cls}" title="${lab}">${inner}</div>`}
+    out+=`<section><h3>${nice(first,{month:"long",year:"numeric"})}</h3><div class="cal">${["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(q=>`<span class="dow">${q}</span>`).join("")}${pad?`<span style="grid-column:span ${pad}"></span>`:""}${c}</div></section>`;
+    if(++m>12){m=1;y++}
+  }
+  return`<div class="months">${out}</div><div class="key"><span><i style="background:var(--pine)">${TICK}</i>Session done</span><span><i style="background:var(--pine)">${FEATHER}</i>Session done with a lifeline</span><span><i></i>Program day</span><span><i style="box-shadow:inset 0 0 0 3px var(--cere)"></i>Today</span></div>`;
+}
+function vProgress(){
+  return`<h2>Sunday push-ups</h2><p>Once a week, on Sunday: one set, as many as you can with good form. Stop if you feel pain, and mark it on the body map.</p><div class="push"><div>${pushForm()}</div><div class="stack">${pushChart()}${pushSum()}</div></div><h2>Calendar</h2><p>${today()>=S.plan.start?"Forgot to log a session? Click the day.":"Your sessions will fill in here once the program starts."}</p>${calendar(true)}`;
+}
 function vBody(){
   const pk=ui.pick,rec=[...S.pain].sort((a,b)=>b.at.localeCompare(a.at));
   return`<h2>Where does it hurt?</h2><p>Click the exact spot, then rate it. Do this any time, on training days or rest days.</p><div class="mapcols"><div class="bodies">${body("front",rec.slice(0,20),pk)}${body("back",rec.slice(0,20),pk)}</div><div>${ui.alert?`<div class="alert stack" style="margin-bottom:22px"><h3>Message ${esc(coach())} before your next session</h3><p>You rated this high enough to talk it through first.</p><button class="lnk" data-a="okalert">Got it</button></div>`:""}${pk?`<h3>${esc(pk.area)}</h3><div class="vas"><label for="vas">How bad is the pain or discomfort right now? Drag the marker along the line.</label><input id="vas" type="range" min="0" max="100" value="${ui.score}" data-i="vas" aria-valuetext="Between no pain and worst pain imaginable"><div class="ends"><span>No pain</span><span>Worst pain imaginable</span></div></div><div class="row"><button class="btn gold" id="savepain" data-a="savepain" ${ui.score?"":"disabled"}>Save rating</button><button class="lnk" data-a="nopick">Cancel</button></div>`:`<h3>Pick a spot</h3><p class="mut">Left and right mean your own left and right.</p>`}<h3 style="margin-top:34px">Your ratings</h3>${rec.length?`<table>${rec.slice(0,12).map(p=>`<tr><td>${esc(p.area)}<br><span class="sm mut">${nice(p.date)}</span></td><td><strong>${(p.score/10).toFixed(1)}</strong> out of 10</td><td><button class="lnk bad sm" data-a="delpain" data-id="${esc(p.id)}">Remove</button></td></tr>`).join("")}</table>`:`<p class="mut">Nothing marked. That's a good sign.</p>`}${painChart(S)}</div></div>`;
@@ -359,10 +418,10 @@ function renderEditor(){
 const inp=(path,v,cls="",ph="",label="")=>`<input class="${cls}" data-e="${path}" value="${esc(v)}" placeholder="${esc(ph)}" aria-label="${esc(label||ph)}">`;
 function eProgram(D){const w=ed.week,W=D.weeks[w-1],b=`weeks.${w-1}`;
   return`<h2>Program</h2><div class="weeks">${D.weeks.map((_,i)=>`<button data-a="eweek" data-w="${i+1}" aria-pressed="${w===i+1}">Week ${i+1}</button>`).join("")}</div><div class="row" style="margin-bottom:18px"><label class="row">Sessions this week <select data-e="${b}.sessions" data-num="1" style="width:80px">${[1,2,3,4,5,6,7].map(n=>`<option ${+W.sessions===n?"selected":""}>${n}</option>`).join("")}</select></label><span class="mut">${nice(addDays(D.start,(w-1)*7))} to ${nice(addDays(D.start,w*7-1))}</span></div><div class="scroll"><table><thead><tr><th>Exercise</th><th>Sets</th><th>Repetitions</th><th>Load or band</th><th>Rest</th><th>Notes</th><th>Video link</th><th></th></tr></thead><tbody>${W.exercises.map((e,i)=>{const q=`${b}.exercises.${i}`;return`<tr><td style="min-width:180px">${inp(q+".name",e.name,"","Exercise name")}</td><td>${inp(q+".sets",e.sets,"w","","Sets")}</td><td>${inp(q+".reps",e.reps,"w","","Repetitions")}</td><td>${inp(q+".load",e.load,"m","","Load")}</td><td>${inp(q+".rest",e.rest,"m","","Rest")}</td><td style="min-width:200px">${inp(q+".notes",e.notes,"","","Notes")}</td><td>${inp(q+".video",e.video,"m","https://","Video link")}</td><td class="icons"><button data-a="mv" data-i="${i}" data-by="-1" ${i?"":"disabled"} aria-label="Move up">↑</button> <button data-a="mv" data-i="${i}" data-by="1" ${i<W.exercises.length-1?"":"disabled"} aria-label="Move down">↓</button> <button data-a="rmex" data-i="${i}" style="padding:0 8px">Remove</button></td></tr>`}).join("")}</tbody></table></div><div class="row" style="margin-top:18px"><button class="btn" data-a="addex">Add exercise</button>${w<D.weeks.length?`<button class="lnk" data-a="copyweek">Copy these exercises to week ${w+1}</button>`:""}</div>`}
-function ePrizes(D){const any=D.prizes.filter(p=>p.where==="anywhere").length;return`<h2>Prizes</h2><p>Check these with ${esc(D.partner||"the person giving them")} first. Each prize leaves the wheel once it's won. ${any<8?`If they're apart for all 8 weeks, you need 8 "anywhere" prizes. You have ${any}.`:""}</p><div class="scroll" style="margin-top:18px"><table><thead><tr><th>Wheel prize</th><th>Works when</th><th>Hide on wheel</th><th></th></tr></thead><tbody>${D.prizes.map((p,i)=>`<tr><td style="min-width:240px">${inp(`prizes.${i}.name`,p.name,"","Prize")}</td><td><select data-e="prizes.${i}.where" aria-label="Works when"><option value="together" ${p.where==="together"?"selected":""}>Together</option><option value="anywhere" ${p.where==="anywhere"?"selected":""}>Anywhere</option></select></td><td><input type="checkbox" data-e="prizes.${i}.mystery" ${p.mystery?"checked":""} aria-label="Show as Mystery"></td><td class="icons"><button data-a="rmprize" data-i="${i}" style="padding:0 8px">Remove</button></td></tr>`).join("")}</tbody></table></div><button class="btn" data-a="addprize" style="margin-top:16px">Add prize</button><div class="form"><h3 style="margin-top:36px">Guaranteed rewards</h3>${Object.keys(MN).map(k=>`<label>${MN[k]}${inp("milestones."+k,D.milestones[k],"","",MN[k])}</label>`).join("")}</div>`}
+function ePrizes(D){const any=D.prizes.filter(p=>p.where==="anywhere").length;return`<h2>Prizes</h2><p>Check these with ${esc(D.partner||"the person giving them")} first. Each prize leaves the wheel once it's won. ${any<8?`If they're apart for all 8 weeks, you need 8 "anywhere" prizes. You have ${any}.`:""}</p><div class="scroll" style="margin-top:18px"><table><thead><tr><th>Wheel prize</th><th>Works when</th><th>Keep secret until won</th><th></th></tr></thead><tbody>${D.prizes.map((p,i)=>`<tr><td style="min-width:240px">${inp(`prizes.${i}.name`,p.name,"","Prize")}</td><td><select data-e="prizes.${i}.where" aria-label="Works when"><option value="together" ${p.where==="together"?"selected":""}>Together</option><option value="anywhere" ${p.where==="anywhere"?"selected":""}>Anywhere</option></select></td><td><input type="checkbox" data-e="prizes.${i}.mystery" ${p.mystery?"checked":""} aria-label="Show as Mystery"></td><td class="icons"><button data-a="rmprize" data-i="${i}" style="padding:0 8px">Remove</button></td></tr>`).join("")}</tbody></table></div><button class="btn" data-a="addprize" style="margin-top:16px">Add prize</button><div class="form"><h3 style="margin-top:36px">Guaranteed rewards</h3>${Object.keys(MN).map(k=>`<label>${MN[k]}${inp("milestones."+k,D.milestones[k],"","",MN[k])}</label>`).join("")}</div>`}
 function eMessages(D){return`<h2>Messages</h2><p>Each one unlocks once he reaches that many sessions. For a photo or video, paste a link to it.</p>${D.messages.map((m,i)=>`<div class="msg form"><label>Unlocks after session<input type="number" min="1" data-num="1" data-e="messages.${i}.after" value="${+m.after}"></label><label>Title${inp(`messages.${i}.title`,m.title,"","","Title")}</label><label>Message<textarea rows="4" data-e="messages.${i}.text">${esc(m.text)}</textarea></label><label>Photo or video link${inp(`messages.${i}.link`,m.link,"","https://")}</label><button class="lnk bad" data-a="rmmsg" data-i="${i}">Remove message</button></div>`).join("")}<button class="btn" data-a="addmsg" style="margin-top:18px">Add message</button>`}
 function eProgress(){const C=calc(S,today()),pn=[...S.pain].sort((a,b)=>b.at.localeCompare(a.at)),lg=Object.values(S.log).sort((a,b)=>b.date.localeCompare(a.date)),cs=cops();
-  return`<h2>${C.count} of ${C.total} sessions done</h2><div class="scroll" style="margin:18px 0 36px"><table><tr>${C.target.slice(1).map((_,i)=>`<th>Week ${i+1}</th>`).join("")}</tr><tr>${C.target.slice(1).map((x,i)=>`<td>${C.cap[i+1]} of ${x}</td>`).join("")}</tr></table></div><div class="mapcols"><div><h3>Pain ratings</h3><div class="bodies">${body("front",pn,null,true)}${body("back",pn,null,true)}</div>${painChart(S)}</div><div><h3>Latest ratings</h3>${pn.length?`<table>${pn.slice(0,15).map(p=>`<tr><td>${esc(p.area)}</td><td>${nice(p.date)}</td><td><strong>${(p.score/10).toFixed(1)}</strong></td></tr>`).join("")}</table>`:`<p class="mut">None yet.</p>`}<h3 style="margin-top:28px">Sessions</h3>${lg.length?`<table>${lg.map(e=>`<tr><td>${nice(e.date)}</td><td>Week ${e.week}${e.lifeline?", lifeline":""}</td></tr>`).join("")}</table>`:`<p class="mut">None yet.</p>`}<h3 style="margin-top:28px">Prizes won</h3>${cs.length?`<table>${cs.map(c=>`<tr><td>${esc(c.prize)}</td><td>${c.used?"Used":"Not used yet"}</td></tr>`).join("")}</table>`:`<p class="mut">None yet.</p>`}</div></div>`}
+  return`<h2>${C.count} of ${C.total} sessions done</h2><div class="scroll" style="margin:18px 0 36px"><table><tr>${C.target.slice(1).map((_,i)=>`<th>Week ${i+1}</th>`).join("")}</tr><tr>${C.target.slice(1).map((x,i)=>`<td>${C.cap[i+1]} of ${x}</td>`).join("")}</tr></table></div><h3>Sunday push-ups</h3><div class="stack" style="max-width:760px;margin:12px 0 40px">${S.testsOff?`<p class="alert">Push-ups can't be saved yet. Publish the updated security rules in Firebase, then reload this page.</p>`:""}${pushChart()}${pushSum()}</div><h3>Calendar</h3>${calendar(false)}<div class="mapcols" style="margin-top:44px"><div><h3>Pain ratings</h3><div class="bodies">${body("front",pn,null,true)}${body("back",pn,null,true)}</div>${painChart(S)}</div><div><h3>Latest ratings</h3>${pn.length?`<table>${pn.slice(0,15).map(p=>`<tr><td>${esc(p.area)}</td><td>${nice(p.date)}</td><td><strong>${(p.score/10).toFixed(1)}</strong></td></tr>`).join("")}</table>`:`<p class="mut">None yet.</p>`}<h3 style="margin-top:28px">Sessions</h3>${lg.length?`<table>${lg.map(e=>`<tr><td>${nice(e.date)}</td><td>Week ${e.week}${e.lifeline?", lifeline":""}</td></tr>`).join("")}</table>`:`<p class="mut">None yet.</p>`}<h3 style="margin-top:28px">Prizes won</h3>${cs.length?`<table>${cs.map(c=>`<tr><td>${esc(c.prize)}</td><td>${c.used?"Used":"Not used yet"}</td></tr>`).join("")}</table>`:`<p class="mut">None yet.</p>`}</div></div>`}
 function eSettings(D){return`<h2>Settings</h2><div class="form"><label>His name${inp("name",D.name,"","","His name")}</label><label>Name of the person giving the prizes${inp("partner",D.partner,"","","Person giving the prizes")}</label><label>Your name${inp("coach",D.coach,"","","Your name")}</label><label>First day of week 1<input type="date" data-e="start" value="${esc(D.start)}"></label><label>Lifelines<input type="number" min="0" max="8" data-num="1" data-e="lifelines" value="${+D.lifelines}"></label><label>Ask him to message you at this pain rating or higher, out of 10<input type="number" min="1" max="10" step="0.5" data-num="1" data-e="painAlert" value="${+D.painAlert}"></label></div><h3 style="margin-top:36px">His link</h3><p>Anyone with this link can open his app, so send it only to him.</p><div class="row" style="margin-top:10px"><button class="btn" data-a="copyplan">Copy his link</button>${store.demo?"":`<button class="lnk" data-a="signout">Sign out</button>`}</div>`}
 function signInPage(msg=""){$("#app").innerHTML=`<form class="lone form" id="login"><div class="brand">${LOGO}Peregrine editor</div><label>Email<input class="field" name="e" type="email" autocomplete="username" required></label><label>Password<input class="field" name="p" type="password" autocomplete="current-password" required></label><p style="margin:14px 0;color:var(--rust)" role="alert">${esc(msg)}</p><button class="btn">Sign in</button></form>`}
 
@@ -371,8 +430,10 @@ const setPath=(o,path,v)=>{const k=path.split("."),l=k.pop();k.reduce((a,b)=>a[b
 async function copy(text,ok){try{await navigator.clipboard.writeText(text);toast(ok)}catch{$("#dlg").innerHTML=`<div class="dlg stack"><h2>Copy this link</h2><input class="field" readonly value="${esc(text)}" onfocus="this.select()"><button class="btn" data-a="close">Close</button></div>`;$("#dlg").showModal()}}
 function edit(f){f(ed.draft,ed.draft.weeks[ed.week-1]);ed.dirty=true;renderEditor()}
 const act={
-  tab:b=>{ui.tab=b.t;render();scrollTo(0,0)},week:b=>{ui.week=+b.w;render()},when:()=>{ui.when=null;render()},
+  tab:b=>{ui.tab=b.t;ui.pd=ui.pv=null;render();scrollTo(0,0)},week:b=>{ui.week=+b.w;render()},when:()=>{ui.when=null;render()},
   log:async b=>{const e={date:b.d,week:+b.w,lifeline:!!b.l,at:new Date().toISOString()};const old=calc(S,today()).count;if(await run(()=>store.addLog(e),"Session logged.")){ui.when=null;const C=calc(S,today());const m=(S.plan.messages||[]).find(m=>m.after>old&&m.after<=C.count);if(m)toast("Session logged. You unlocked a message under Prizes.");if(C.spins.includes(e.week))openWheel(e.week);render()}},
+  day:b=>{ui.when=b.d===today()?null:b.d;ui.week=null;ui.tab="today";render();$(".act")?.scrollIntoView({block:"center"})},
+  deltest:async b=>{ui.pv=null;await run(()=>store.delTest(b.d),"Push-ups removed.")},
   undo:b=>run(()=>store.delLog(b.d),"Session removed."),
   wheel:b=>openWheel(+b.w),where:b=>{W.where=b.v;drawWheel()},spin,close:()=>$("#dlg").close(),towallet:()=>{$("#dlg").close();ui.tab="prizes";render();scrollTo(0,0)},
   mile:b=>run(()=>store.claim(b.m,{id:uid(20),prizeId:"",prize:S.plan.milestones[b.m],where:"",name:S.plan.name,label:MN[b.m],wonAt:new Date().toISOString(),used:false,usedAt:""}),"Added to your prize wallet."),
@@ -398,22 +459,26 @@ function pick(b,x,y){ui.pick={view:b.dataset.view,area:b.dataset.area,x:Math.rou
 document.addEventListener("keydown",e=>{const b=e.target.closest?.("svg [data-a]");if(!b||(e.key!=="Enter"&&e.key!==" "))return;e.preventDefault();
   if(b.dataset.a==="spot"){const r=b.getBoundingClientRect(),s=b.ownerSVGElement,p=s.createSVGPoint();p.x=r.x+r.width/2;p.y=r.y+r.height/2;const q=p.matrixTransform(s.getScreenCTM().inverse());pick(b,q.x,q.y)}else act[b.dataset.a]?.(b.dataset)});
 document.addEventListener("input",e=>{const t=e.target;if(t.dataset.i==="vas"){ui.score=+t.value;$("#savepain").disabled=!ui.score}
+  if(t.dataset.i==="pv")ui.pv=t.value;
   if(t.dataset.e){const v=t.type==="checkbox"?t.checked:t.dataset.num?+t.value:t.value;if(t.dataset.e==="start"&&!v)return;setPath(ed.draft,t.dataset.e,v);touch()}});
 document.addEventListener("change",e=>{const t=e.target;if(t.dataset.c==="tick"){const a=new Set(ticks());t.checked?a.add(t.dataset.id):a.delete(t.dataset.id);setTicks([...a]);t.closest(".ex").classList.toggle("done",t.checked)}
+  if(t.dataset.c==="pd"){ui.pd=t.value;ui.pv=null;render()}
   if(t.dataset.c==="when"){const v=t.value,n=today();ui.when=v&&v>=S.plan.start&&v<n?v:null;ui.week=null;if(v&&v!==ui.when&&v!==n)toast("Choose a day between the start and today.");render()}
   if(t.dataset.c==="fake"&&t.value){fakeToday=t.value;ui.week=null;ui.when=null;render()}});
-document.addEventListener("submit",async e=>{if(e.target.id!=="login")return;e.preventDefault();const f=new FormData(e.target);try{await store.signIn(f.get("e"),f.get("p"))}catch{signInPage("That email and password don't match. Try again.")}});
+document.addEventListener("submit",async e=>{if(e.target.id==="pushform"){e.preventDefault();const f=new FormData(e.target),d=f.get("date"),n=Math.round(+f.get("reps"));ui.pd=d;ui.pv=null;if(await run(()=>store.saveTest({date:d,reps:n,at:new Date().toISOString()}),"Push-ups saved.")){if(d===pushDue().pop())ui.pd=null;render()}else{ui.pv=n;render()}return}
+  if(e.target.id!=="login")return;e.preventDefault();const f=new FormData(e.target);try{await store.signIn(f.get("e"),f.get("p"))}catch{signInPage("That email and password don't match. Try again.")}});
 
 /* preview moments */
 function jump(j){
-  const p=S.plan,log={},put=(w,n)=>{for(let i=0;i<n;i++){const d=addDays(p.start,(w-1)*7+i);log[d]={date:d,week:w,lifeline:false,at:d+"T18:00:00.000Z"}}},T=w=>+p.weeks[w-1].sessions,awards={},coupons={};
+  const p=S.plan,log={},put=(w,n)=>{for(let i=0;i<n;i++){const d=addDays(p.start,(w-1)*7+i);log[d]={date:d,week:w,lifeline:false,at:d+"T18:00:00.000Z"}}},T=w=>+p.weeks[w-1].sessions,awards={},coupons={},tests={};
   const win=w=>{const x=p.prizes[w*2%p.prizes.length],id=uid(20);awards["w"+w]={id:"w"+w,couponId:id,prizeId:x.id};coupons[id]={id,prizeId:x.id,prize:x.name,where:x.where,name:p.name,label:"Week "+w,wonAt:addDays(p.start,w*7-1)+"T18:00:00.000Z",used:w===1,usedAt:w===1?addDays(p.start,9)+"T18:00:00.000Z":""}};
   const P=(d,area,view,x,y,score)=>({id:uid(8),area,view,x,y,score,date:addDays(p.start,d),at:addDays(p.start,d)+"T18:00:00.000Z"});let pain=[];
   if(j==="eve")fakeToday="2026-12-25";if(j==="start")fakeToday=p.start;
   if(j==="spin"){put(1,T(1));fakeToday=addDays(p.start,5)}
   if(j==="mid"){for(let w=1;w<4;w++){put(w,T(w));win(w)}put(4,T(4)-1);put(5,Math.min(1,T(5)));fakeToday=addDays(p.start,29);pain=[P(2,"Right front of shoulder","front",101,170,46),P(9,"Right front of shoulder","front",103,166,38),P(16,"Right shoulder blade","back",270,180,30),P(24,"Right front of shoulder","front",100,174,18)]}
   if(j==="end"){for(let w=1;w<=p.weeks.length;w++){put(w,T(w));if(w<8)win(w)}fakeToday=addDays(p.start,56)}
-  ui={tab:"today",week:null,when:null,pick:null,score:0,alert:false};store.load({log,pain,awards,coupons});
+  if(j==="mid"||j==="end")sundays().filter(d=>d<today()).forEach((d,i)=>tests[d]={date:d,reps:[14,16,15,18,20,21,23,26][i],at:d+"T18:00:00.000Z"});
+  ui={tab:"today",week:null,when:null,pick:null,score:0,alert:false};store.load({log,pain,awards,coupons,tests});
 }
 
 /* ---------- start ---------- */
